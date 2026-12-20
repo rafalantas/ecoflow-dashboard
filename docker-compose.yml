@@ -22,6 +22,8 @@ services:
       - SOLCAST_RESOURCE_ID=${SOLCAST_RESOURCE_ID}
       - EF_USER_ID=${EF_USER_ID}
       - EF_MQTT_INSECURE=${EF_MQTT_INSECURE:-}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+      - DISCORD_REPORT_HOUR=${DISCORD_REPORT_HOUR:-21}
     restart: unless-stopped
 
   cloudflared:

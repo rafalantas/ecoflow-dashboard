@@ -7,6 +7,7 @@ const path      = require('path');
 const crypto    = require('crypto');
 const axios     = require('axios');
 const { isValidDateString, isValidPeriod } = require('./validation');
+const discord   = require('./discord_report');
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const PORT       = process.env.PORT          || 8080;
@@ -340,8 +341,8 @@ app.get('/api/state',   (_, res) => res.json({...deviceState, device2: deviceSta
 app.get('/api/history', (_, res) => res.json(history));
 app.get('/api/version', (_, res) => res.json({ commit: GIT_COMMIT }));
 
-app.get('/api/efficiency', async (req, res) => {
-  try {
+async function buildEfficiency() {
+  {
     const now = new Date();
     const localDate = warsawDate(now);
     const beginTime = `${localDate} 00:00:00`;
@@ -432,7 +433,7 @@ app.get('/api/efficiency', async (req, res) => {
       }
     } catch(e) { if(e.message) console.debug('catch:', e.message.slice(0,60)); }
 
-    res.json({
+    return {
       instantEff, dailyEff,
       solarKwh: Math.round(solarWh/100)/10,
       consumptionKwh: Math.round(consumptionWh/100)/10,
@@ -446,7 +447,13 @@ app.get('/api/efficiency', async (req, res) => {
       forecastTomorrow: SOLCAST_KEY ? (await fetchSolcast().catch(()=>({tomorrow:0}))).tomorrow : 0,
       pvNow: deviceState.pvTotal, panelMax: PANEL_MAX_W,
       earningsToday, earningsLifetime
-    });
+    };
+  }
+}
+
+app.get('/api/efficiency', async (req, res) => {
+  try {
+    res.json(await buildEfficiency());
   } catch(e) {
     console.error('Efficiency error:', e.message);
     res.json({ error: e.message });
@@ -789,6 +796,26 @@ async function fetchEnergyForPeriod(period, refDate) {
 // ─── MQTT ─────────────────────────────────────────────────────────────────────
 // Odswiezaj cache pogody co godzine
 setInterval(refreshWeatherCache, 60*60*1000);
+
+// Dzienny raport PV i magazynu na Discord (opcjonalny; bez DISCORD_WEBHOOK_URL wyłączony)
+const DISCORD_WEBHOOK_URL = (process.env.DISCORD_WEBHOOK_URL || '').trim();
+const DISCORD_REPORT_HOUR = Number.isInteger(Number(process.env.DISCORD_REPORT_HOUR)) && process.env.DISCORD_REPORT_HOUR !== ''
+  ? Number(process.env.DISCORD_REPORT_HOUR) : 21;
+let discordLastSent = null, discordLastAttempt = 0;
+if (discord.isValidWebhook(DISCORD_WEBHOOK_URL)) {
+  console.log(`📣 Discord: raport dzienny o ${DISCORD_REPORT_HOUR}:00 (Europe/Warsaw)`);
+  setInterval(async () => {
+    const parts = discord.warsawParts();
+    if (!discord.shouldSend(parts, DISCORD_REPORT_HOUR, discordLastSent)) return;
+    if (Date.now() - discordLastAttempt < 5 * 60 * 1000) return;   // ponowienia co 5 min w oknie raportu
+    discordLastAttempt = Date.now();
+    try {
+      const eff = await buildEfficiency();
+      const text = discord.formatDailyReport({ date: parts.date, eff, soc: deviceState.soc, soc2: deviceState2.soc });
+      if (await discord.sendWebhook(axios, DISCORD_WEBHOOK_URL, text)) discordLastSent = parts.date;
+    } catch (e) { console.error('Discord report:', e.message); }
+  }, 60 * 1000);
+}
 // Odnawiaj token prywatnego API zanim wygasnie (nie czekaj na kolejne zapytanie)
 setInterval(() => { if (EF_EMAIL && EF_PASSWORD) ensureToken().catch(() => {}); }, 60*60*1000);
 

@@ -35,6 +35,8 @@ Dashboard dla systemu magazynowania energii EcoFlow STREAM Ultra X (2× 3.84 kWh
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token tunelu Cloudflare |
 | `DASHBOARD_USER` | Login do dashboardu (domyślnie `admin`) |
 | `DASHBOARD_PASSWORD` | Hasło do dashboardu. **Puste = brak logowania** |
+| `DISCORD_WEBHOOK_URL` | Opcjonalny webhook Discorda (https). Gdy ustawiony, raz dziennie wysyła raport po polsku: produkcja PV (i prognoza), zużycie, import/eksport z sieci, niezależność, ładowanie i rozładowanie baterii, stan baterii, zarobek, CO₂ i prognoza na jutro. Puste = wyłączone |
+| `DISCORD_REPORT_HOUR` | Godzina raportu w czasie Europe/Warsaw (domyślnie `21`). Raport wychodzi tylko w pierwszych 30 minutach tej godziny, więc późniejszy restart go nie powtarza |
 | `EF_MQTT_INSECURE` | `1` wyłącza weryfikację certyfikatu MQTT (tylko gdy połączenie się nie udaje) |
 
 `EF_SPACE_ID` i `SOLCAST_RESOURCE_ID` nie mają już wartości domyślnych – trzeba je ustawić.
